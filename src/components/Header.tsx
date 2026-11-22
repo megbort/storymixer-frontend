@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BookOpen, Home, Menu, Moon, Sun, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AccountPanel } from '@/components/AccountPanel'
-import { signOut, useAuth } from '@/lib/auth'
+import { logout, useAuth } from '@/lib/auth'
 
 export default function Header() {
   const navigate = useNavigate()
@@ -150,7 +150,7 @@ export default function Header() {
             }}
             onLogout={() => {
               setIsOpen(false)
-              signOut()
+              void logout()
             }}
           />
         </div>

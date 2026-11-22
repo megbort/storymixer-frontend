@@ -1,10 +1,18 @@
 export interface AuthUser {
+  id: string
   name: string
   email: string
 }
 
 export type AuthState =
-  { status: 'guest'; user: null } | { status: 'signedIn'; user: AuthUser }
+  | { status: 'loading'; user: null }
+  | { status: 'guest'; user: null }
+  | { status: 'signedIn'; user: AuthUser }
+
+export interface AccessTokenResponse {
+  accessToken: string
+  expiresAt: string
+}
 
 export type LoginMode = 'login' | 'signup'
 

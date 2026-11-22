@@ -30,13 +30,18 @@ export const Guest: Story = {
 
 export const SignedIn: Story = {
   args: {
-    user: { name: 'Sam Rivera', email: 'sam.rivera@example.com' },
+    user: {
+      id: '00000000-0000-0000-0000-000000000001',
+      name: 'Sam Rivera',
+      email: 'sam.rivera@example.com',
+    },
   },
 }
 
 export const LongEmail: Story = {
   args: {
     user: {
+      id: '00000000-0000-0000-0000-000000000002',
       name: 'Alexandra Montgomery-Smythe',
       email: 'alexandra.montgomery-smythe@averylongdomainname.example.com',
     },

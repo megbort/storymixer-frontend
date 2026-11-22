@@ -6,12 +6,14 @@ import {
 } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
+import { useEffect } from 'react'
 
 import Header from '../components/Header'
 import Footer from '../components/Footer'
 import { PageWrapper } from '../components/PageWrapper'
 import { GuestNotice } from '@/components/GuestSaveBanner'
 import { Button } from '@/components/ui/button'
+import { restoreSession } from '@/lib/auth'
 
 import '@/styles.css'
 
@@ -36,6 +38,10 @@ export const Route = createRootRoute({
 })
 
 function RootDocument({ children }: { readonly children: React.ReactNode }) {
+  useEffect(() => {
+    void restoreSession()
+  }, [])
+
   return (
     <html lang="en">
       <head>

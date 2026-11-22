@@ -1,18 +1,15 @@
+import { useState } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { z } from 'zod'
 import { LoginForm } from '@/components/LoginForm'
 import type { LoginFormValues, LoginMode } from '@/types/auth'
-import { signIn } from '@/lib/auth'
+import { getAuthErrorMessage, login, signup } from '@/lib/auth'
+import { parseRedirect } from '@/lib/redirect'
 
 export const Route = createFileRoute('/login')({
   validateSearch: (search): { mode: LoginMode; redirect?: string } => ({
     mode: z.enum(['login', 'signup']).catch('login').parse(search.mode),
-    redirect: z
-      .string()
-      .regex(/^\/(?!\/)/)
-      .optional()
-      .catch(undefined)
-      .parse(search.redirect),
+    redirect: parseRedirect(search.redirect),
   }),
   component: LoginComponent,
 })
@@ -20,8 +17,11 @@ export const Route = createFileRoute('/login')({
 function LoginComponent() {
   const { mode, redirect } = Route.useSearch()
   const navigate = useNavigate()
+  const [error, setError] = useState<string | null>(null)
+  const [isLoading, setIsLoading] = useState(false)
 
   const handleModeChange = (nextMode: LoginMode) => {
+    setError(null)
     navigate({
       to: '/login',
       search: { mode: nextMode, redirect },
@@ -29,12 +29,21 @@ function LoginComponent() {
     })
   }
 
-  const handleSubmit = (values: LoginFormValues) => {
-    signIn({
-      name: values.name.trim() || values.email.split('@')[0],
-      email: values.email,
-    })
-    navigate({ href: redirect ?? '/' })
+  const handleSubmit = async (values: LoginFormValues) => {
+    setError(null)
+    setIsLoading(true)
+    try {
+      if (mode === 'signup') {
+        await signup(values.name.trim(), values.email, values.password)
+      } else {
+        await login(values.email, values.password)
+      }
+      navigate({ href: redirect ?? '/' })
+    } catch (submitError) {
+      setError(getAuthErrorMessage(submitError, mode))
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (
@@ -42,8 +51,10 @@ function LoginComponent() {
       <LoginForm
         mode={mode}
         onModeChange={handleModeChange}
-        onSubmit={handleSubmit}
+        onSubmit={(values) => void handleSubmit(values)}
         onContinueAsGuest={() => navigate({ href: redirect ?? '/' })}
+        error={error}
+        isLoading={isLoading}
       />
     </div>
   )
