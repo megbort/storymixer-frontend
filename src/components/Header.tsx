@@ -1,11 +1,16 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 
 import { useEffect, useRef, useState } from 'react'
 import { BookOpen, Home, Menu, Moon, Sun, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { AccountPanel } from '@/components/AccountPanel'
+import { logout, useAuth } from '@/lib/auth'
 
 export default function Header() {
+  const navigate = useNavigate()
+  const { user } = useAuth()
   const [isOpen, setIsOpen] = useState(false)
+  const [logoutError, setLogoutError] = useState<string | null>(null)
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
     if (globalThis.window === undefined) {
       return false
@@ -23,6 +28,16 @@ export default function Header() {
     return globalThis.matchMedia('(prefers-color-scheme: dark)').matches
   })
   const sidebarRef = useRef<HTMLDivElement>(null)
+
+  const handleLogout = async () => {
+    setLogoutError(null)
+    try {
+      await logout()
+      setIsOpen(false)
+    } catch {
+      setLogoutError("Couldn't log out. Try again.")
+    }
+  }
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -136,6 +151,18 @@ export default function Header() {
             <span className="font-medium">My Stories</span>
           </Link>
         </nav>
+
+        <div className="p-4 pb-6 border-t border-storymixer-primary">
+          <AccountPanel
+            user={user}
+            onLogin={() => {
+              setIsOpen(false)
+              navigate({ to: '/login', search: { mode: 'login' } })
+            }}
+            onLogout={() => void handleLogout()}
+            logoutError={logoutError}
+          />
+        </div>
       </aside>
     </>
   )

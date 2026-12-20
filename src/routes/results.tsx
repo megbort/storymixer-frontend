@@ -5,14 +5,17 @@ import { STORIES } from '@/data/stories'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { ArrowLeft, BookOpen } from 'lucide-react'
+import { useAuth } from '@/lib/auth'
+import {
+  claimGuestStory,
+  getStoredStories,
+  getStorySaveKey,
+} from '@/lib/guestStories'
 
 const IMAGE_KEY_PREFIX = 'storyMixer:image:'
 
 const getImageStorageKey = (storyId: string, storyText: string) =>
   `${IMAGE_KEY_PREFIX}${storyId}:${storyText}`
-
-const getStorySaveKey = (storyId: string, storyText: string) =>
-  `storyMixer:saved:${storyId}:${storyText}`
 
 const trySetItem = (key: string, value: string) => {
   try {
@@ -57,6 +60,7 @@ function ResultsComponent() {
   const hasSaved = useRef(false)
   const hasRequestedImage = useRef(false)
   const navigate = useNavigate()
+  const { status, user } = useAuth()
   const [imageDataUrl, setImageDataUrl] = useState<string | null>(null)
   const [imageError, setImageError] = useState<string | null>(null)
   const [isRateLimitError, setIsRateLimitError] = useState(false)
@@ -73,7 +77,15 @@ function ResultsComponent() {
     : ''
 
   const saveNewStoryToSession = () => {
-    if (!isNewStory || !story || hasSaved.current) return
+    if (!isNewStory || !story || hasSaved.current || status === 'loading') {
+      return
+    }
+
+    if (user) {
+      claimGuestStory(storyId, storyText, user.id)
+    }
+
+    const createdStories = getStoredStories()
 
     const storySaveKey = getStorySaveKey(storyId, storyText)
     if (localStorage.getItem(storySaveKey)) {
@@ -81,13 +93,9 @@ function ResultsComponent() {
       return
     }
 
-    const createdStories = JSON.parse(
-      localStorage.getItem('storyMixer:createdStories') || '[]',
-    )
-
     if (
       createdStories.some(
-        (existing: { storyId: string; storyText: string }) =>
+        (existing) =>
           existing.storyId === storyId && existing.storyText === storyText,
       )
     ) {
@@ -103,6 +111,7 @@ function ResultsComponent() {
       storyText,
       formValues,
       createdAt: Date.now(),
+      ownerId: user?.id,
     }
 
     createdStories.push(newStory)
@@ -116,7 +125,7 @@ function ResultsComponent() {
 
   useEffect(() => {
     saveNewStoryToSession()
-  }, [isNewStory])
+  }, [isNewStory, status])
 
   const imageStorageKey = story ? getImageStorageKey(storyId, storyText) : null
 
