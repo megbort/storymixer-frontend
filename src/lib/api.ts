@@ -38,6 +38,13 @@ function withCrossTabLock<T>(task: () => Promise<T>): Promise<T> {
 // Tokens rotate on use, so refreshes are shared in-tab and serialized across tabs.
 export function refreshAccessToken(): Promise<boolean> {
   pendingRefresh ??= (async () => {
+    const tokenAtStart = accessToken
+    // A login that finished while refreshing owns the token now.
+    const replaceToken = (token: string | null) => {
+      if (accessToken === tokenAtStart) {
+        accessToken = token
+      }
+    }
     try {
       const response = await withCrossTabLock(() =>
         fetch(`${API_URL}/auth/refresh`, {
@@ -46,14 +53,14 @@ export function refreshAccessToken(): Promise<boolean> {
         }),
       )
       if (!response.ok) {
-        accessToken = null
+        replaceToken(null)
         return false
       }
       const token = (await response.json()) as AccessTokenResponse
-      accessToken = token.accessToken
+      replaceToken(token.accessToken)
       return true
     } catch {
-      accessToken = null
+      replaceToken(null)
       return false
     } finally {
       pendingRefresh = null

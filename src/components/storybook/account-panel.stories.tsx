@@ -38,6 +38,17 @@ export const SignedIn: Story = {
   },
 }
 
+export const LogoutFailed: Story = {
+  args: {
+    user: {
+      id: '00000000-0000-0000-0000-000000000001',
+      name: 'Sam Rivera',
+      email: 'sam.rivera@example.com',
+    },
+    logoutError: "Couldn't log out. Try again.",
+  },
+}
+
 export const LongEmail: Story = {
   args: {
     user: {

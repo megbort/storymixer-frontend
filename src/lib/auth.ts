@@ -16,6 +16,8 @@ const LOADING: AuthState = { status: 'loading', user: null }
 const GUEST: AuthState = { status: 'guest', user: null }
 
 let state: AuthState = LOADING
+// Bumped by login/logout so slower, older auth calls can't overwrite newer state.
+let generation = 0
 const listeners = new Set<() => void>()
 
 function setState(next: AuthState) {
@@ -31,12 +33,16 @@ function subscribe(listener: () => void) {
 }
 
 function becomeGuest() {
+  generation++
   setAccessToken(null)
   setState(GUEST)
 }
 
-async function loadCurrentUser() {
+async function loadCurrentUser(startedAt: number) {
   const user = await apiFetch<AuthUser>('/users/me', { auth: true })
+  if (startedAt !== generation) {
+    return
+  }
   setState({
     status: 'signedIn',
     user: { id: user.id, name: user.name, email: user.email },
@@ -44,12 +50,16 @@ async function loadCurrentUser() {
 }
 
 export async function login(email: string, password: string) {
+  const startedAt = ++generation
   const token = await apiFetch<AccessTokenResponse>('/auth/login', {
     method: 'POST',
     body: { email, password },
   })
+  if (startedAt !== generation) {
+    return
+  }
   setAccessToken(token.accessToken)
-  await loadCurrentUser()
+  await loadCurrentUser(startedAt)
 }
 
 export async function signup(name: string, email: string, password: string) {
@@ -61,13 +71,14 @@ export async function signup(name: string, email: string, password: string) {
 }
 
 export async function logout() {
-  await apiFetch('/auth/logout', { method: 'POST' }).catch(() => undefined)
+  await apiFetch('/auth/logout', { method: 'POST' })
   becomeGuest()
 }
 
 export async function restoreSession() {
+  const startedAt = generation
   if (await refreshAccessToken()) {
-    const restored = await loadCurrentUser().then(
+    const restored = await loadCurrentUser(startedAt).then(
       () => true,
       () => false,
     )
@@ -75,7 +86,9 @@ export async function restoreSession() {
       return
     }
   }
-  becomeGuest()
+  if (startedAt === generation) {
+    becomeGuest()
+  }
 }
 
 export function useAuth() {

@@ -11,15 +11,17 @@ export const getStorySaveKey = (storyId: string, storyText: string) =>
 const isExpired = (story: SavedStory, now: number) =>
   typeof story.createdAt === 'number' && now - story.createdAt > LIFETIME_MS
 
-export function getGuestStories(): SavedStory[] {
-  const stories: SavedStory[] = JSON.parse(
-    localStorage.getItem(STORIES_KEY) || '[]',
-  )
+export function getStoredStories(): SavedStory[] {
+  return JSON.parse(localStorage.getItem(STORIES_KEY) || '[]')
+}
+
+export function pruneExpiredGuestStories() {
+  const stories = getStoredStories()
   const now = Date.now()
   const expired = stories.filter((story) => isExpired(story, now))
 
   if (expired.length === 0) {
-    return stories
+    return
   }
 
   expired.forEach((story) =>
@@ -27,5 +29,4 @@ export function getGuestStories(): SavedStory[] {
   )
   const kept = stories.filter((story) => !isExpired(story, now))
   localStorage.setItem(STORIES_KEY, JSON.stringify(kept))
-  return kept
 }

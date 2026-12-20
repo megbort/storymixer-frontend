@@ -2,7 +2,8 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, Trash2 } from 'lucide-react'
-import { getGuestStories } from '@/lib/guestStories'
+import { useAuth } from '@/lib/auth'
+import { getStoredStories, pruneExpiredGuestStories } from '@/lib/guestStories'
 import type { SavedStory } from '@/types/story'
 
 export const Route = createFileRoute('/my-stories')({
@@ -11,11 +12,15 @@ export const Route = createFileRoute('/my-stories')({
 
 function RouteComponent() {
   const navigate = useNavigate()
+  const { status } = useAuth()
   const [stories, setStories] = useState<SavedStory[]>([])
 
   useEffect(() => {
-    setStories(getGuestStories())
-  }, [])
+    if (status === 'guest') {
+      pruneExpiredGuestStories()
+    }
+    setStories(getStoredStories())
+  }, [status])
 
   const handleDeleteStory = (storyId: string) => {
     setStories((prev) => prev.filter((story) => story.id !== storyId))

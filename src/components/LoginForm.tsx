@@ -55,6 +55,10 @@ export function LoginForm({
 
   const isSignup = mode === 'signup'
   const copy = COPY[mode]
+  const passwordHintId = isSignup ? 'password-hint' : undefined
+  const passwordDescriptionId = errors.password
+    ? 'password-error'
+    : passwordHintId
 
   const handleChange = (field: keyof LoginFormValues, value: string) => {
     setValues((prev) => ({ ...prev, [field]: value }))
@@ -134,10 +138,13 @@ export function LoginForm({
               value={values.name}
               onChange={(event) => handleChange('name', event.target.value)}
               aria-invalid={!!errors.name}
+              aria-describedby={errors.name ? 'name-error' : undefined}
               className="h-11"
             />
             {errors.name && (
-              <p className="text-storymixer-error text-sm">{errors.name}</p>
+              <p id="name-error" className="text-storymixer-error text-sm">
+                {errors.name}
+              </p>
             )}
           </div>
         )}
@@ -152,10 +159,13 @@ export function LoginForm({
             value={values.email}
             onChange={(event) => handleChange('email', event.target.value)}
             aria-invalid={!!errors.email || !!error}
+            aria-describedby={errors.email ? 'email-error' : undefined}
             className="h-11"
           />
           {errors.email && (
-            <p className="text-storymixer-error text-sm">{errors.email}</p>
+            <p id="email-error" className="text-storymixer-error text-sm">
+              {errors.email}
+            </p>
           )}
         </div>
 
@@ -180,13 +190,16 @@ export function LoginForm({
             value={values.password}
             onChange={(event) => handleChange('password', event.target.value)}
             aria-invalid={!!errors.password || (!!error && !isSignup)}
+            aria-describedby={passwordDescriptionId}
             className="h-11"
           />
           {errors.password ? (
-            <p className="text-storymixer-error text-sm">{errors.password}</p>
+            <p id="password-error" className="text-storymixer-error text-sm">
+              {errors.password}
+            </p>
           ) : (
             isSignup && (
-              <p className="text-sm text-foreground/70">
+              <p id="password-hint" className="text-sm text-foreground/70">
                 At least 8 characters.
               </p>
             )

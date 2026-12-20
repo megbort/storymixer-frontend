@@ -35,6 +35,7 @@ export interface AccountPanelProps {
   user: AuthUser | null
   onLogin: () => void
   onLogout: () => void
+  logoutError?: string | null
 }
 
 export interface GuestSaveBannerProps {

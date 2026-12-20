@@ -10,6 +10,7 @@ export default function Header() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const [isOpen, setIsOpen] = useState(false)
+  const [logoutError, setLogoutError] = useState<string | null>(null)
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
     if (globalThis.window === undefined) {
       return false
@@ -27,6 +28,16 @@ export default function Header() {
     return globalThis.matchMedia('(prefers-color-scheme: dark)').matches
   })
   const sidebarRef = useRef<HTMLDivElement>(null)
+
+  const handleLogout = async () => {
+    setLogoutError(null)
+    try {
+      await logout()
+      setIsOpen(false)
+    } catch {
+      setLogoutError("Couldn't log out. Try again.")
+    }
+  }
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -148,10 +159,8 @@ export default function Header() {
               setIsOpen(false)
               navigate({ to: '/login', search: { mode: 'login' } })
             }}
-            onLogout={() => {
-              setIsOpen(false)
-              void logout()
-            }}
+            onLogout={() => void handleLogout()}
+            logoutError={logoutError}
           />
         </div>
       </aside>

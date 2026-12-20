@@ -23,6 +23,14 @@ const ADA = {
   createdAt: '2026-01-01T00:00:00Z',
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((settle) => {
+    resolve = settle
+  })
+  return { promise, resolve }
+}
+
 const fetchMock = vi.fn<typeof fetch>()
 const calledPaths = () =>
   fetchMock.mock.calls.map(([url]) => new URL(String(url)).pathname)
@@ -95,14 +103,53 @@ describe('auth store', () => {
     expect(getAuthState()).toEqual({ status: 'guest', user: null })
   })
 
-  it('logout becomes guest even if the request fails', async () => {
+  it('logout keeps the user signed in if the request fails', async () => {
     fetchMock
       .mockResolvedValueOnce(json(200, { accessToken: 't', expiresAt: '' }))
       .mockResolvedValueOnce(json(200, ADA))
     await login(ADA.email, 'correct-horse-battery')
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
 
+    await expect(logout()).rejects.toBeInstanceOf(TypeError)
+
+    expect(getAuthState().status).toBe('signedIn')
+  })
+
+  it('a login during a slow restore stays signed in', async () => {
+    const refresh = deferred<Response>()
+    fetchMock.mockImplementation((url) => {
+      const path = new URL(String(url)).pathname
+      if (path === '/auth/refresh') return refresh.promise
+      if (path === '/auth/login') {
+        return Promise.resolve(json(200, { accessToken: 't', expiresAt: '' }))
+      }
+      return Promise.resolve(json(200, ADA))
+    })
+
+    const restoring = restoreSession()
+    await login(ADA.email, 'correct-horse-battery')
+    refresh.resolve(json(401))
+    await restoring
+
+    expect(getAuthState().status).toBe('signedIn')
+  })
+
+  it('a logout while loading the user stays signed out', async () => {
+    const currentUser = deferred<Response>()
+    fetchMock.mockImplementation((url) => {
+      const path = new URL(String(url)).pathname
+      if (path === '/auth/login') {
+        return Promise.resolve(json(200, { accessToken: 't', expiresAt: '' }))
+      }
+      if (path === '/users/me') return currentUser.promise
+      return Promise.resolve(new Response(null, { status: 204 }))
+    })
+
+    const loggingIn = login(ADA.email, 'correct-horse-battery')
+    await vi.waitFor(() => expect(calledPaths()).toContain('/users/me'))
     await logout()
+    currentUser.resolve(json(200, ADA))
+    await loggingIn
 
     expect(getAuthState()).toEqual({ status: 'guest', user: null })
   })

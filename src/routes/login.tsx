@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { z } from 'zod'
 import { LoginForm } from '@/components/LoginForm'
@@ -19,6 +19,14 @@ function LoginComponent() {
   const navigate = useNavigate()
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
+  const isMounted = useRef(true)
+
+  useEffect(() => {
+    isMounted.current = true
+    return () => {
+      isMounted.current = false
+    }
+  }, [])
 
   const handleModeChange = (nextMode: LoginMode) => {
     setError(null)
@@ -38,7 +46,9 @@ function LoginComponent() {
       } else {
         await login(values.email, values.password)
       }
-      navigate({ href: redirect ?? '/' })
+      if (isMounted.current) {
+        navigate({ href: redirect ?? '/' })
+      }
     } catch (submitError) {
       setError(getAuthErrorMessage(submitError, mode))
     } finally {

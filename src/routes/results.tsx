@@ -5,7 +5,7 @@ import { STORIES } from '@/data/stories'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { ArrowLeft, BookOpen } from 'lucide-react'
-import { getGuestStories, getStorySaveKey } from '@/lib/guestStories'
+import { getStoredStories, getStorySaveKey } from '@/lib/guestStories'
 
 const getImageStorageKey = (storyId: string, storyText: string) =>
   `storyMixer:image:${storyId}:${storyText}`
@@ -43,7 +43,7 @@ function ResultsComponent() {
   const saveNewStoryToSession = () => {
     if (!isNewStory || !story || hasSaved.current) return
 
-    const createdStories = getGuestStories()
+    const createdStories = getStoredStories()
 
     const storySaveKey = getStorySaveKey(storyId, storyText)
     if (localStorage.getItem(storySaveKey)) {
@@ -242,9 +242,7 @@ function ResultsComponent() {
               <p className="font-semibold text-storymixer-grey mb-1">
                 {input.label}
               </p>
-              <p className="text-foreground text-sm">
-                {formValues[input.id]}
-              </p>
+              <p className="text-foreground text-sm">{formValues[input.id]}</p>
             </div>
           ))}
         </div>

@@ -46,7 +46,7 @@ export function GuestSaveBanner({
 
 export function GuestNotice() {
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname, href } = useLocation()
   const { status } = useAuth()
   const [isHidden, setIsHidden] = useState(true)
 
@@ -54,7 +54,7 @@ export function GuestNotice() {
     setIsHidden(sessionStorage.getItem(BANNER_HIDDEN_KEY) === 'true')
   }, [])
 
-  if (status !== 'guest' || isHidden) {
+  if (status !== 'guest' || isHidden || pathname === '/login') {
     return null
   }
 
@@ -68,7 +68,7 @@ export function GuestNotice() {
       onLogin={() =>
         navigate({
           to: '/login',
-          search: { mode: 'login', redirect: pathname },
+          search: { mode: 'login', redirect: href },
         })
       }
       onDismiss={handleDismiss}

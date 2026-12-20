@@ -7,6 +7,7 @@ export function AccountPanel({
   user,
   onLogin,
   onLogout,
+  logoutError,
 }: Readonly<AccountPanelProps>) {
   if (!user) {
     return (
@@ -38,6 +39,11 @@ export function AccountPanel({
           </span>
         </div>
       </div>
+      {logoutError && (
+        <p role="alert" className="text-sm text-storymixer-error">
+          {logoutError}
+        </p>
+      )}
       <Button
         onClick={onLogout}
         variant="outline-inverse"
