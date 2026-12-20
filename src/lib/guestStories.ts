@@ -17,6 +17,27 @@ export function getStoredStories(): SavedStory[] {
   return JSON.parse(localStorage.getItem(STORIES_KEY) || '[]')
 }
 
+export function claimGuestStory(
+  storyId: string,
+  storyText: string,
+  ownerId: string,
+) {
+  const stories = getStoredStories()
+  const guestCopy = stories.find(
+    (story) =>
+      story.storyId === storyId &&
+      story.storyText === storyText &&
+      story.ownerId === undefined,
+  )
+
+  if (!guestCopy) {
+    return
+  }
+
+  guestCopy.ownerId = ownerId
+  localStorage.setItem(STORIES_KEY, JSON.stringify(stories))
+}
+
 export function pruneExpiredGuestStories() {
   const stories = getStoredStories()
   const now = Date.now()

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   GUEST_STORY_LIFETIME_DAYS,
+  claimGuestStory,
   getStoredStories,
   getStorySaveKey,
   pruneExpiredGuestStories,
@@ -49,6 +50,24 @@ describe('guest stories', () => {
     localStorage.setItem(STORIES_KEY, JSON.stringify([owned, expired]))
 
     pruneExpiredGuestStories()
+
+    expect(getStoredStories()).toEqual([owned])
+  })
+
+  it('claiming gives a matching guest story an owner so it no longer expires', () => {
+    localStorage.setItem(STORIES_KEY, JSON.stringify([expired]))
+
+    claimGuestStory(expired.storyId, expired.storyText, 'user-1')
+    pruneExpiredGuestStories()
+
+    expect(getStoredStories()).toEqual([{ ...expired, ownerId: 'user-1' }])
+  })
+
+  it('claiming leaves stories owned by someone else alone', () => {
+    const owned = { ...expired, ownerId: 'user-2' }
+    localStorage.setItem(STORIES_KEY, JSON.stringify([owned]))
+
+    claimGuestStory(owned.storyId, owned.storyText, 'user-1')
 
     expect(getStoredStories()).toEqual([owned])
   })

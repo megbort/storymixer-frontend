@@ -6,7 +6,11 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { ArrowLeft, BookOpen } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
-import { getStoredStories, getStorySaveKey } from '@/lib/guestStories'
+import {
+  claimGuestStory,
+  getStoredStories,
+  getStorySaveKey,
+} from '@/lib/guestStories'
 
 const IMAGE_KEY_PREFIX = 'storyMixer:image:'
 
@@ -75,6 +79,10 @@ function ResultsComponent() {
   const saveNewStoryToSession = () => {
     if (!isNewStory || !story || hasSaved.current || status === 'loading') {
       return
+    }
+
+    if (user) {
+      claimGuestStory(storyId, storyText, user.id)
     }
 
     const createdStories = getStoredStories()
