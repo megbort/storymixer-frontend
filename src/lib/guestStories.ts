@@ -9,7 +9,9 @@ export const getStorySaveKey = (storyId: string, storyText: string) =>
   `storyMixer:saved:${storyId}:${storyText}`
 
 const isExpired = (story: SavedStory, now: number) =>
-  typeof story.createdAt === 'number' && now - story.createdAt > LIFETIME_MS
+  story.ownerId === undefined &&
+  typeof story.createdAt === 'number' &&
+  now - story.createdAt > LIFETIME_MS
 
 export function getStoredStories(): SavedStory[] {
   return JSON.parse(localStorage.getItem(STORIES_KEY) || '[]')

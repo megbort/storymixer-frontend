@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '@/lib/api'
+import { ApiError, apiFetch } from '@/lib/api'
 import {
   getAuthErrorMessage,
   getAuthState,
@@ -132,6 +132,32 @@ describe('auth store', () => {
     await restoring
 
     expect(getAuthState().status).toBe('signedIn')
+  })
+
+  it('a refresh that finishes after login and logout leaves no token', async () => {
+    const refresh = deferred<Response>()
+    fetchMock.mockImplementation((url) => {
+      const path = new URL(String(url)).pathname
+      if (path === '/auth/refresh') return refresh.promise
+      if (path === '/auth/login') {
+        return Promise.resolve(json(200, { accessToken: 't', expiresAt: '' }))
+      }
+      if (path === '/auth/logout') {
+        return Promise.resolve(new Response(null, { status: 204 }))
+      }
+      return Promise.resolve(json(200, ADA))
+    })
+
+    const restoring = restoreSession()
+    await login(ADA.email, 'correct-horse-battery')
+    await logout()
+    refresh.resolve(json(200, { accessToken: 'stale', expiresAt: '' }))
+    await restoring
+    await apiFetch('/users/me', { auth: true })
+
+    const lastHeaders = new Headers(fetchMock.mock.lastCall?.[1]?.headers)
+    expect(lastHeaders.has('Authorization')).toBe(false)
+    expect(getAuthState()).toEqual({ status: 'guest', user: null })
   })
 
   it('a logout while loading the user stays signed out', async () => {

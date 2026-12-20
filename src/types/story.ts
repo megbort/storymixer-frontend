@@ -29,4 +29,5 @@ export interface SavedStory {
   storyText: string
   formValues: Record<string, string>
   createdAt: number
+  ownerId?: string
 }

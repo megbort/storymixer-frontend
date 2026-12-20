@@ -41,6 +41,18 @@ describe('guest stories', () => {
     expect(localStorage.getItem(expiredKey)).toBe('true')
   })
 
+  it('pruning keeps old stories saved while signed in', () => {
+    const owned = {
+      ...story('owned', GUEST_STORY_LIFETIME_DAYS + 1),
+      ownerId: 'user-1',
+    }
+    localStorage.setItem(STORIES_KEY, JSON.stringify([owned, expired]))
+
+    pruneExpiredGuestStories()
+
+    expect(getStoredStories()).toEqual([owned])
+  })
+
   it('pruning drops expired stories and their save keys, keeping fresh ones', () => {
     localStorage.setItem(STORIES_KEY, JSON.stringify([fresh, expired]))
     localStorage.setItem(expiredKey, 'true')

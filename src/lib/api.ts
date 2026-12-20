@@ -21,10 +21,12 @@ interface ApiFetchOptions {
 }
 
 let accessToken: string | null = null
+let tokenVersion = 0
 let pendingRefresh: Promise<boolean> | null = null
 
 export function setAccessToken(token: string | null) {
   accessToken = token
+  tokenVersion++
 }
 
 export const REFRESH_LOCK_NAME = 'storymixer:refresh'
@@ -38,10 +40,10 @@ function withCrossTabLock<T>(task: () => Promise<T>): Promise<T> {
 // Tokens rotate on use, so refreshes are shared in-tab and serialized across tabs.
 export function refreshAccessToken(): Promise<boolean> {
   pendingRefresh ??= (async () => {
-    const tokenAtStart = accessToken
-    // A login that finished while refreshing owns the token now.
+    const versionAtStart = tokenVersion
+    // A login or logout that finished while refreshing owns the token now.
     const replaceToken = (token: string | null) => {
-      if (accessToken === tokenAtStart) {
+      if (tokenVersion === versionAtStart) {
         accessToken = token
       }
     }
