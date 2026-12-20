@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   API_URL,
+  REFRESH_LOCK_NAME,
   ApiError,
   apiFetch,
   refreshAccessToken,
@@ -105,6 +106,27 @@ describe('refreshAccessToken', () => {
 
     expect(results).toEqual([true, true])
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('serializes the refresh across tabs with a Web Lock', async () => {
+    const lockNames: string[] = []
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request: (name: string, task: () => Promise<unknown>) => {
+          lockNames.push(name)
+          return task()
+        },
+      },
+    })
+    fetchMock.mockResolvedValueOnce(json(200, { accessToken: 'fresh' }))
+
+    try {
+      await expect(refreshAccessToken()).resolves.toBe(true)
+      expect(lockNames).toEqual([REFRESH_LOCK_NAME])
+    } finally {
+      Reflect.deleteProperty(navigator, 'locks')
+    }
   })
 
   it('returns false when the network fails', async () => {

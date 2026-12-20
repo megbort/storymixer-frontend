@@ -27,14 +27,24 @@ export function setAccessToken(token: string | null) {
   accessToken = token
 }
 
-// Tokens rotate on use, so concurrent callers share one refresh.
+export const REFRESH_LOCK_NAME = 'storymixer:refresh'
+
+function withCrossTabLock<T>(task: () => Promise<T>): Promise<T> {
+  return 'locks' in navigator
+    ? navigator.locks.request(REFRESH_LOCK_NAME, task)
+    : task()
+}
+
+// Tokens rotate on use, so refreshes are shared in-tab and serialized across tabs.
 export function refreshAccessToken(): Promise<boolean> {
   pendingRefresh ??= (async () => {
     try {
-      const response = await fetch(`${API_URL}/auth/refresh`, {
-        method: 'POST',
-        credentials: 'include',
-      })
+      const response = await withCrossTabLock(() =>
+        fetch(`${API_URL}/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include',
+        }),
+      )
       if (!response.ok) {
         accessToken = null
         return false
