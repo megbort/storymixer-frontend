@@ -1,4 +1,4 @@
-import { apiFetch } from '@/lib/api'
+import { apiFetch, SessionChangedError } from '@/lib/api'
 import { getStoredStories, removeStoredStory } from '@/lib/guestStories'
 import type {
   CreateStoryRequest,
@@ -29,11 +29,12 @@ export async function listStories() {
   return stories.map(toSavedStory)
 }
 
-export async function saveStory(story: SavedStory) {
+export async function saveStory(story: SavedStory, userId: string) {
   await apiFetch('/stories', {
     method: 'POST',
     body: toCreateRequest(story),
     auth: true,
+    asUser: userId,
   })
 }
 
@@ -45,33 +46,55 @@ export async function deleteAllStories() {
   await apiFetch('/stories', { method: 'DELETE', auth: true })
 }
 
-let pendingUpload: Promise<void> | null = null
+interface UploadPass {
+  userId: string
+  done: Promise<void>
+}
+
+let pendingUpload: UploadPass | null = null
 
 const belongsTo = (story: SavedStory, userId: string) =>
   story.ownerId === undefined || story.ownerId === userId
 
+export const getPendingUploads = (userId: string) =>
+  getStoredStories().filter((story) => belongsTo(story, userId))
+
 async function uploadEligibleStories(userId: string) {
   const attempted = new Set<string>()
   for (;;) {
-    const story = getStoredStories().find(
-      (candidate) =>
-        !attempted.has(candidate.id) && belongsTo(candidate, userId),
+    const story = getPendingUploads(userId).find(
+      (candidate) => !attempted.has(candidate.id),
     )
     if (!story) {
       return
     }
     attempted.add(story.id)
-    await saveStory(story).then(
-      () => removeStoredStory(story.id),
-      () => undefined,
-    )
+    try {
+      await saveStory(story, userId)
+      removeStoredStory(story.id)
+    } catch (error) {
+      if (error instanceof SessionChangedError) {
+        return
+      }
+    }
   }
 }
 
 // Stories in this browser are an outbox: each leaves only once the server has it.
 export function uploadLocalStories(userId: string): Promise<void> {
-  pendingUpload ??= uploadEligibleStories(userId).finally(() => {
-    pendingUpload = null
-  })
-  return pendingUpload
+  if (pendingUpload?.userId !== userId) {
+    const previous = pendingUpload?.done ?? Promise.resolve()
+    const upload: UploadPass = {
+      userId,
+      done: previous
+        .then(() => uploadEligibleStories(userId))
+        .finally(() => {
+          if (pendingUpload === upload) {
+            pendingUpload = null
+          }
+        }),
+    }
+    pendingUpload = upload
+  }
+  return pendingUpload.done
 }

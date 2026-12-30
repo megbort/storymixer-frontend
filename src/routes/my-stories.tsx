@@ -13,6 +13,7 @@ import {
 import {
   deleteAllStories,
   deleteStory,
+  getPendingUploads,
   listStories,
   uploadLocalStories,
 } from '@/lib/savedStories'
@@ -30,10 +31,12 @@ function RouteComponent() {
   const [stories, setStories] = useState<SavedStory[]>([])
   const [loadState, setLoadState] = useState<LoadState>('loading')
   const [actionError, setActionError] = useState<string | null>(null)
+  const [pendingCount, setPendingCount] = useState(0)
   const userId = user?.id
 
   useEffect(() => {
     setActionError(null)
+    setPendingCount(0)
 
     if (status === 'guest') {
       pruneExpiredGuestStories()
@@ -55,6 +58,7 @@ function RouteComponent() {
         (saved) => {
           if (isCurrent) {
             setStories(saved)
+            setPendingCount(getPendingUploads(userId).length)
             setLoadState('ready')
           }
         },
@@ -74,6 +78,7 @@ function RouteComponent() {
     if (userId) {
       try {
         await deleteStory(storyId)
+        removeStoredStory(storyId)
       } catch {
         setActionError('Could not delete the story. Please try again.')
         return
@@ -89,6 +94,7 @@ function RouteComponent() {
     if (userId) {
       try {
         await deleteAllStories()
+        stories.forEach((story) => removeStoredStory(story.id))
       } catch {
         setActionError('Could not delete your stories. Please try again.')
         return
@@ -125,6 +131,15 @@ function RouteComponent() {
       {actionError && (
         <p role="alert" className="text-storymixer-error text-sm mb-4">
           {actionError}
+        </p>
+      )}
+
+      {loadState === 'ready' && pendingCount > 0 && (
+        <p role="status" className="text-storymixer-grey-alt text-sm mb-4">
+          {pendingCount === 1
+            ? "1 story hasn't synced to your account yet."
+            : `${pendingCount} stories haven't synced to your account yet.`}{' '}
+          We'll try again next time you visit.
         </p>
       )}
 
