@@ -4,6 +4,7 @@ import { getStoredStories } from '@/lib/guestStories'
 import {
   deleteAllStories,
   deleteStory,
+  getPendingUploads,
   listStories,
   uploadLocalStories,
 } from '@/lib/savedStories'
@@ -29,6 +30,9 @@ const localStory = (id: string, ownerId?: string): SavedStory => ({
   ownerId,
 })
 
+const tokenFor = (userId: string) =>
+  `header.${btoa(JSON.stringify({ sub: userId }))}.signature`
+
 const postedIds = () =>
   fetchMock.mock.calls
     .filter(([, init]) => init?.method === 'POST')
@@ -37,7 +41,7 @@ const postedIds = () =>
 describe('saved stories', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock)
-    setAccessToken('token')
+    setAccessToken(tokenFor('user-1'))
     localStorage.clear()
   })
 
@@ -160,5 +164,66 @@ describe('saved stories', () => {
 
     expect(postedIds()).toEqual(['first', 'late'])
     expect(getStoredStories()).toEqual([])
+  })
+
+  it('stops the pass when another account signs in partway through', async () => {
+    const first = localStory('first', 'user-1')
+    const second = localStory('second', 'user-1')
+    localStorage.setItem(STORIES_KEY, JSON.stringify([first, second]))
+    fetchMock.mockImplementation(() => {
+      setAccessToken(tokenFor('user-2'))
+      return Promise.resolve(json(201, {}))
+    })
+
+    await uploadLocalStories('user-1')
+
+    expect(postedIds()).toEqual(['first'])
+    expect(getStoredStories()).toEqual([second])
+  })
+
+  it('sends nothing when the token belongs to another account', async () => {
+    const own = localStory('own', 'user-1')
+    localStorage.setItem(STORIES_KEY, JSON.stringify([own]))
+    setAccessToken(tokenFor('user-2'))
+
+    await uploadLocalStories('user-1')
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(getStoredStories()).toEqual([own])
+  })
+
+  it('runs a separate pass for an account that signs in during another pass', async () => {
+    localStorage.setItem(
+      STORIES_KEY,
+      JSON.stringify([
+        localStory('one', 'user-1'),
+        localStory('two', 'user-2'),
+      ]),
+    )
+    let secondPass: Promise<void> | undefined
+    fetchMock.mockImplementation(() => {
+      if (!secondPass) {
+        setAccessToken(tokenFor('user-2'))
+        secondPass = uploadLocalStories('user-2')
+      }
+      return Promise.resolve(json(201, {}))
+    })
+
+    const firstPass = uploadLocalStories('user-1')
+    await firstPass
+    await secondPass
+
+    expect(secondPass).not.toBe(firstPass)
+    expect(postedIds()).toEqual(['one', 'two'])
+    expect(getStoredStories()).toEqual([])
+  })
+
+  it('lists pending uploads for guest and own stories only', () => {
+    const guest = localStory('guest')
+    const own = localStory('own', 'user-1')
+    const other = localStory('other', 'user-2')
+    localStorage.setItem(STORIES_KEY, JSON.stringify([guest, own, other]))
+
+    expect(getPendingUploads('user-1')).toEqual([guest, own])
   })
 })

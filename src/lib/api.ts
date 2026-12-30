@@ -14,10 +14,18 @@ export class ApiError extends Error {
   }
 }
 
+export class SessionChangedError extends Error {
+  constructor() {
+    super('The signed-in account changed')
+    this.name = 'SessionChangedError'
+  }
+}
+
 interface ApiFetchOptions {
   method?: string
   body?: unknown
   auth?: boolean
+  asUser?: string
 }
 
 let accessToken: string | null = null
@@ -71,11 +79,25 @@ export function refreshAccessToken(): Promise<boolean> {
   return pendingRefresh
 }
 
+function tokenSubject(token: string): string | null {
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    const claims = JSON.parse(atob(payload)) as { sub?: unknown }
+    return typeof claims.sub === 'string' ? claims.sub : null
+  } catch {
+    return null
+  }
+}
+
 export async function apiFetch<T>(
   path: string,
-  { method = 'GET', body, auth = false }: ApiFetchOptions = {},
+  { method = 'GET', body, auth = false, asUser }: ApiFetchOptions = {},
 ): Promise<T> {
   const send = () => {
+    // The token is shared across logins and tabs, so check it still belongs to asUser.
+    if (asUser && (!accessToken || tokenSubject(accessToken) !== asUser)) {
+      throw new SessionChangedError()
+    }
     const headers: Record<string, string> = {}
     if (body !== undefined) {
       headers['Content-Type'] = 'application/json'
