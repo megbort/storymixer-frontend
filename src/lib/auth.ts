@@ -5,6 +5,7 @@ import {
   refreshAccessToken,
   setAccessToken,
 } from '@/lib/api'
+import { uploadLocalStories } from '@/lib/savedStories'
 import type {
   AccessTokenResponse,
   AuthState,
@@ -43,6 +44,7 @@ async function loadCurrentUser(startedAt: number) {
   if (startedAt !== generation) {
     return
   }
+  void uploadLocalStories(user.id)
   setState({
     status: 'signedIn',
     user: { id: user.id, name: user.name, email: user.email },

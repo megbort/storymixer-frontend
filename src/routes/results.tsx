@@ -6,11 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { ArrowLeft, BookOpen } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
-import {
-  claimGuestStory,
-  getStoredStories,
-  getStorySaveKey,
-} from '@/lib/guestStories'
+import { addNewStory } from '@/lib/guestStories'
+import { uploadLocalStories } from '@/lib/savedStories'
 
 const IMAGE_KEY_PREFIX = 'storyMixer:image:'
 
@@ -76,55 +73,26 @@ function ResultsComponent() {
         .join('')
     : ''
 
-  const saveNewStoryToSession = () => {
+  const saveNewStory = () => {
     if (!isNewStory || !story || hasSaved.current || status === 'loading') {
       return
     }
+    hasSaved.current = true
 
-    if (user) {
-      claimGuestStory(storyId, storyText, user.id)
-    }
-
-    const createdStories = getStoredStories()
-
-    const storySaveKey = getStorySaveKey(storyId, storyText)
-    if (localStorage.getItem(storySaveKey)) {
-      hasSaved.current = true
-      return
-    }
-
-    if (
-      createdStories.some(
-        (existing) =>
-          existing.storyId === storyId && existing.storyText === storyText,
-      )
-    ) {
-      localStorage.setItem(storySaveKey, 'deduped')
-      hasSaved.current = true
-      return
-    }
-
-    const newStory = {
-      id: crypto.randomUUID(),
+    addNewStory({
       storyId,
       title: story.title,
       storyText,
       formValues,
-      createdAt: Date.now(),
       ownerId: user?.id,
+    })
+    if (user) {
+      void uploadLocalStories(user.id)
     }
-
-    createdStories.push(newStory)
-    localStorage.setItem(
-      'storyMixer:createdStories',
-      JSON.stringify(createdStories),
-    )
-    localStorage.setItem(storySaveKey, newStory.id)
-    hasSaved.current = true
   }
 
   useEffect(() => {
-    saveNewStoryToSession()
+    saveNewStory()
   }, [isNewStory, status])
 
   const imageStorageKey = story ? getImageStorageKey(storyId, storyText) : null

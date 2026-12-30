@@ -31,3 +31,14 @@ export interface SavedStory {
   createdAt: number
   ownerId?: string
 }
+
+export interface StoryResponse {
+  id: string
+  templateId: string
+  title: string
+  result: string
+  answers: Record<string, string>
+  createdAt: string
+}
+
+export type CreateStoryRequest = StoryResponse
