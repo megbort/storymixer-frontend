@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   GUEST_STORY_LIFETIME_DAYS,
-  claimGuestStory,
+  addNewStory,
+  getGuestStories,
   getStoredStories,
   getStorySaveKey,
   pruneExpiredGuestStories,
+  removeGuestStories,
+  removeStoredStory,
 } from '@/lib/guestStories'
 import type { SavedStory } from '@/types/story'
 
@@ -54,20 +57,48 @@ describe('guest stories', () => {
     expect(getStoredStories()).toEqual([owned])
   })
 
-  it('claiming gives a matching guest story an owner so it no longer expires', () => {
-    localStorage.setItem(STORIES_KEY, JSON.stringify([expired]))
+  it('adding a new story stores it with its save key', () => {
+    const added = addNewStory({
+      storyId: '0005',
+      title: 'A Moment',
+      storyText: 'The dog jumped.',
+      formValues: { noun1: 'dog' },
+      ownerId: 'user-1',
+    })
 
-    claimGuestStory(expired.storyId, expired.storyText, 'user-1')
-    pruneExpiredGuestStories()
-
-    expect(getStoredStories()).toEqual([{ ...expired, ownerId: 'user-1' }])
+    expect(added).not.toBeNull()
+    expect(getStoredStories()).toEqual([added])
+    expect(
+      localStorage.getItem(getStorySaveKey('0005', 'The dog jumped.')),
+    ).toBe(added!.id)
   })
 
-  it('claiming leaves stories owned by someone else alone', () => {
-    const owned = { ...expired, ownerId: 'user-2' }
-    localStorage.setItem(STORIES_KEY, JSON.stringify([owned]))
+  it('adding the same story again is ignored, even after it left storage', () => {
+    const newStory = {
+      storyId: '0005',
+      title: 'A Moment',
+      storyText: 'The dog jumped.',
+      formValues: {},
+    }
+    const first = addNewStory(newStory)
+    removeStoredStory(first!.id)
 
-    claimGuestStory(owned.storyId, owned.storyText, 'user-1')
+    expect(addNewStory(newStory)).toBeNull()
+    expect(getStoredStories()).toEqual([])
+  })
+
+  it('guest stories leave out stories owned by an account', () => {
+    const owned = { ...story('owned', 1), ownerId: 'user-1' }
+    localStorage.setItem(STORIES_KEY, JSON.stringify([fresh, owned]))
+
+    expect(getGuestStories()).toEqual([fresh])
+  })
+
+  it('removing guest stories keeps stories owned by an account', () => {
+    const owned = { ...story('owned', 1), ownerId: 'user-1' }
+    localStorage.setItem(STORIES_KEY, JSON.stringify([fresh, owned]))
+
+    removeGuestStories()
 
     expect(getStoredStories()).toEqual([owned])
   })
